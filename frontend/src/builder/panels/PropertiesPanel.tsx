@@ -15,6 +15,7 @@ import {
     inputStyle,
     colorRow,
     textEffectsSection,
+    particlesSection,
 } from "./panelHelpers";
 
 import CarouselPanel from "./CarouselPanel";
@@ -1018,6 +1019,30 @@ function PropertiesPanel({
 
                     ...widget.styles.animation,
 
+                    [key]: value,
+                },
+            },
+        });
+    };
+
+
+    // =================================================
+    // UPDATE PARTICLES (floating particle layer directly
+    // on a widget, e.g. the Image widget — separate from
+    // the BackgroundSettings.particles used by widgets
+    // that have their own background, like Overlay Canvas)
+    // =================================================
+
+    const updateParticles = (
+        key: string,
+        value: unknown
+    ) => {
+
+        updateWidget({
+            styles: {
+                ...widget.styles,
+                particles: {
+                    ...widget.styles.particles,
                     [key]: value,
                 },
             },
@@ -2274,6 +2299,14 @@ function PropertiesPanel({
 
                 </div>
 
+            </PropertySection>
+            )}
+
+
+            {widget.type === "image" && (
+
+            <PropertySection title="Particle Effect" icon="✨">
+                {particlesSection(widget.styles.particles, updateParticles)}
             </PropertySection>
             )}
 

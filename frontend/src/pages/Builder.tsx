@@ -27,7 +27,11 @@ import type {
     SectionStyles,
     BackgroundSettings,
     Section,
+    AccessibilitySettings,
 } from "../builder/types/builder";
+
+import AccessibilityPanel
+    from "../builder/panels/AccessibilityPanel";
 
 import {
     createDefaultBuilder,
@@ -596,7 +600,7 @@ const collisionDetectionStrategy: CollisionDetection = (args) => {
 
 
 function contentToBuilder(
-    content: { sections?: PageBuilderData["sections"]; headerSettings?: PageBuilderData["headerSettings"]; footerSettings?: PageBuilderData["footerSettings"]; pageSettings?: PageBuilderData["pageSettings"] } | null | undefined
+    content: { sections?: PageBuilderData["sections"]; headerSettings?: PageBuilderData["headerSettings"]; footerSettings?: PageBuilderData["footerSettings"]; pageSettings?: PageBuilderData["pageSettings"]; accessibilitySettings?: PageBuilderData["accessibilitySettings"] } | null | undefined
 ): PageBuilderData {
 
     if (!content?.sections || !Array.isArray(content.sections)) {
@@ -646,6 +650,7 @@ function contentToBuilder(
         headerSettings: content.headerSettings,
         footerSettings: content.footerSettings,
         pageSettings: content.pageSettings,
+        accessibilitySettings: content.accessibilitySettings,
     };
 }
 
@@ -677,6 +682,9 @@ function Builder() {
         useState(false);
 
     const [editingPageSettings, setEditingPageSettings] =
+        useState(false);
+
+    const [editingAccessibility, setEditingAccessibility] =
         useState(false);
 
     const [headerPreviewDevice, setHeaderPreviewDevice] =
@@ -995,6 +1003,7 @@ function Builder() {
                     headerSettings: builderData.headerSettings,
                     footerSettings: builderData.footerSettings,
                     pageSettings: builderData.pageSettings,
+                    accessibilitySettings: builderData.accessibilitySettings,
                 },
             });
 
@@ -1516,31 +1525,90 @@ function addSection() {
         setEditingHeader(false);
         setEditingFooter(false);
         setEditingPageSettings(false);
+        setEditingAccessibility(false);
         setSelectedWidgetId(widgetId);
     }
 
     // Turns the sorted, non-home page list into the id/label/to
     // shape SiteHeaderView expects, with the synthetic Home entry
-    // pinned in front. Shared by the initial load and by reordering,
-    // so the two never drift into building the list differently.
+    // pinned in front. Pages whose parent_id points at another page
+    // in the list are nested as that page's `children` (rendered as
+    // a dropdown) instead of appearing as their own top-level item.
+    // Only one level deep, matching SiteHeaderNavItem/navLinks — a
+    // grandchild page just attaches to its immediate parent, so if
+    // that parent is itself nested, the grandchild rides along as
+    // a normal (non-dropdown) child of the top-level grandparent's
+    // dropdown rather than a third menu level.
+    // Shared by the initial load and by reordering, so the two
+    // never drift into building the list differently.
     function buildPreviewNavItems(
         sortedNonHomePages: PublicNavPage[]
     ): SiteHeaderNavItem[] {
 
-        return [
-            { id: "home", label: "Home", to: "/" },
-            ...sortedNonHomePages.map((page) => ({
+        const byParent = new Map<number | null, PublicNavPage[]>();
+
+        for (const page of sortedNonHomePages) {
+            const key = page.parent_id ?? null;
+            const siblings = byParent.get(key) ?? [];
+            siblings.push(page);
+            byParent.set(key, siblings);
+        }
+
+        const knownIds = new Set(sortedNonHomePages.map((p) => p.id));
+
+        function toNavItem(page: PublicNavPage): SiteHeaderNavItem {
+            const children = (byParent.get(page.id) ?? []).map((child) => ({
+                id: child.id,
+                label: child.title,
+                to: `/p/${child.slug}`,
+            }));
+
+            return {
                 id: page.id,
                 label: page.title,
                 to: `/p/${page.slug}`,
-            })),
+                children: children.length > 0 ? children : undefined,
+            };
+        }
+
+        // Top-level = no parent_id, or a parent_id that isn't in
+        // this (published) page list at all — treat an orphaned
+        // reference the same as no parent rather than hiding the
+        // page from the nav entirely.
+        const topLevel = sortedNonHomePages.filter(
+            (page) => page.parent_id == null || !knownIds.has(page.parent_id)
+        );
+
+        return [
+            { id: "home", label: "Home", to: "/" },
+            ...topLevel.map(toNavItem),
         ];
+    }
+
+    // Converts the manual `navLinks` editor's data into the shape
+    // SiteHeaderView expects. Used instead of buildPreviewNavItems's
+    // page-derived list whenever headerSettings.useCustomNav is on.
+    function buildCustomNavItems(
+        links: NonNullable<PageBuilderData["headerSettings"]>["navLinks"]
+    ): SiteHeaderNavItem[] {
+
+        return (links ?? []).map((link) => ({
+            id: link.id,
+            label: link.label,
+            to: link.url,
+            children: link.children?.map((child) => ({
+                id: child.id,
+                label: child.label,
+                to: child.url,
+            })),
+        }));
     }
 
     function editHeader() {
         setSelectedWidgetId(null);
         setEditingPageSettings(false);
         setEditingFooter(false);
+        setEditingAccessibility(false);
         setEditingHeader(true);
 
         if (previewNavItems.length === 0) {
@@ -1592,6 +1660,7 @@ function addSection() {
         setSelectedWidgetId(null);
         setEditingHeader(false);
         setEditingFooter(false);
+        setEditingAccessibility(false);
         setEditingPageSettings(true);
     }
 
@@ -1599,7 +1668,29 @@ function addSection() {
         setSelectedWidgetId(null);
         setEditingPageSettings(false);
         setEditingHeader(false);
+        setEditingAccessibility(false);
         setEditingFooter(true);
+    }
+
+    function editAccessibility() {
+        setSelectedWidgetId(null);
+        setEditingPageSettings(false);
+        setEditingHeader(false);
+        setEditingFooter(false);
+        setEditingAccessibility(true);
+    }
+
+    function updateAccessibilitySettings(updates: Partial<AccessibilitySettings>) {
+        commitBuilderData(
+            {
+                ...builderData,
+                accessibilitySettings: {
+                    ...builderData.accessibilitySettings,
+                    ...updates,
+                },
+            },
+            { coalesce: true }
+        );
     }
 
     function updateHeaderSettings(updates: Partial<HeaderSettings>) {
@@ -1726,6 +1817,20 @@ function addSection() {
                         onClick={editPageBackground}
                     >
                         🎨 Page Background
+                    </button>
+
+                    <button
+                        type="button"
+                        onClick={editAccessibility}
+                        title="Read-aloud & dyslexia-friendly button on the live site"
+                        style={{
+                            border: editingAccessibility
+                                ? "2px solid #2563eb"
+                                : "1px solid #cbd5e1",
+                            backgroundColor: editingAccessibility ? "#eff6ff" : "#fff",
+                        }}
+                    >
+                        ♿ Accessibility
                     </button>
 
                     <button
@@ -1874,7 +1979,11 @@ function addSection() {
                                 >
                                     <SiteHeaderView
                                         settings={builderData.headerSettings}
-                                        navItems={previewNavItems}
+                                        navItems={
+                                            builderData.headerSettings?.useCustomNav
+                                                ? buildCustomNavItems(builderData.headerSettings.navLinks)
+                                                : previewNavItems
+                                        }
                                         previewDevice={headerPreviewDevice}
                                         renderLink={(_to, children, style) => (
                                             <span style={style}>{children}</span>
@@ -2000,7 +2109,19 @@ function addSection() {
 
                 properties={
 
-                    editingPageSettings ? (
+                    editingAccessibility ? (
+
+                        <AccessibilityPanel
+                            settings={
+                                builderData.accessibilitySettings
+                            }
+
+                            onUpdate={
+                                updateAccessibilitySettings
+                            }
+                        />
+
+                    ) : editingPageSettings ? (
 
                         <PageBackgroundPanel
                             background={

@@ -19,8 +19,8 @@ function Sidebar({ collapsed = false }: SidebarProps) {
     return (
         <aside className={collapsed ? "sidebar collapsed" : "sidebar"}>
 
-            <div className="sidebar-logo" title="Blackhorse">
-                {collapsed ? "B" : "Blackhorse"}
+            <div className="sidebar-logo" title="WestCoastDWA">
+                {collapsed ? "W" : "WestCoastDWA"}
             </div>
 
             <nav className="sidebar-nav">

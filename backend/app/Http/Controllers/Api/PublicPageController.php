@@ -14,7 +14,7 @@ class PublicPageController extends Controller
                 ->where('status', 'published')
                 ->orderBy('nav_order')
                 ->orderBy('title')
-                ->get(['id', 'title', 'slug', 'is_home', 'nav_order'])
+                ->get(['id', 'title', 'slug', 'is_home', 'nav_order', 'parent_id'])
         );
     }
 

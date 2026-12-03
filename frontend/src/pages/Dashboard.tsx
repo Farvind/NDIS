@@ -4,7 +4,7 @@ function Dashboard() {
             <h1>Dashboard</h1>
 
             <p>
-                Welcome to Blackhorse CMS.
+                Welcome to WestCoastDWA CMS.
             </p>
 
             <p>

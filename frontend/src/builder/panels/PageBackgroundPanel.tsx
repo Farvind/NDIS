@@ -14,6 +14,7 @@ import {
     labelStyle,
     inputStyle,
     selectStyle,
+    particlesSection,
 } from "./panelHelpers";
 
 
@@ -47,6 +48,10 @@ function PageBackgroundPanel({
 }: PageBackgroundPanelProps): ReactNode {
 
     const type: BackgroundType = background?.type ?? "solid";
+
+    const updateParticles = (key: string, value: unknown) => {
+        onUpdate({ particles: { ...background?.particles, [key]: value } });
+    };
 
 
     return (
@@ -303,6 +308,15 @@ function PageBackgroundPanel({
 
                 </PropertySection>
             )}
+
+
+            {/* =========================================
+                PARTICLES
+            ========================================= */}
+
+            <PropertySection title="Particle Effect" icon="✨">
+                {particlesSection(background?.particles, updateParticles)}
+            </PropertySection>
 
         </div>
     );

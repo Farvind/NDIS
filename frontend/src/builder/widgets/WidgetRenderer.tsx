@@ -24,6 +24,8 @@ import type {
     TextShadowSettings,
 } from "../types/builder";
 
+import ParticleLayer from "../panels/ParticleLayer";
+
 
 // =================================================
 // TEXT OUTLINE / SHADOW RENDERING
@@ -574,6 +576,8 @@ function OverlayCanvasDroppable({
                     }}
                 />
             )}
+
+            <ParticleLayer settings={background?.particles} />
 
             {children}
 
@@ -2213,39 +2217,41 @@ function WidgetRenderer({
 
         return (
 
-            <img
-                src={widget.content.src}
-
-                alt={
-                    widget.content.alt
-                    ?? "Image"
-                }
-
+            <div
                 style={{
-
                     ...commonStyle,
-
-                    display: "block",
-
+                    position: "relative",
                     width:
                         widget.styles.width
                         ?? "100%",
-
                     maxWidth: "100%",
-
-                    height: "auto",
-
-                    objectFit: "contain",
-
                 }}
+            >
+                <img
+                    src={widget.content.src}
 
-                onError={(event) => {
+                    alt={
+                        widget.content.alt
+                        ?? "Image"
+                    }
 
-                    event.currentTarget.style.display =
-                        "none";
+                    style={{
+                        display: "block",
+                        width: "100%",
+                        height: "auto",
+                        objectFit: "contain",
+                    }}
 
-                }}
-            />
+                    onError={(event) => {
+
+                        event.currentTarget.style.display =
+                            "none";
+
+                    }}
+                />
+
+                <ParticleLayer settings={widget.styles.particles} />
+            </div>
         );
     }
 
@@ -2674,6 +2680,8 @@ function WidgetRenderer({
                         opacity: overlay.overlayOpacity ?? 0.45,
                     }}
                 />
+
+                <ParticleLayer settings={bg?.particles} />
 
                 <div
                     key={animationKey}

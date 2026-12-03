@@ -1,12 +1,18 @@
 import { useEffect, useState } from "react";
 import type { CSSProperties, ReactNode } from "react";
 
-import type { HeaderSettings } from "../builder/types/builder";
+import type { HeaderSettings } from "../types/builder";
 
 export interface SiteHeaderNavItem {
     id: string | number;
     label: string;
     to: string;
+
+    // When present, this item renders as a dropdown trigger and
+    // `to` becomes optional in practice — pass "#" for a trigger
+    // that shouldn't navigate anywhere on its own. Only one level
+    // deep; a child's own `children` (if any) is ignored.
+    children?: SiteHeaderNavItem[];
 }
 
 interface SiteHeaderViewProps {
@@ -107,6 +113,141 @@ function HeaderNavLink({
     );
 }
 
+// ---------------------------------------------
+// NAV DROPDOWN (desktop)
+//
+// Opens on hover (mouse) and on click (keyboard/touch), and closes
+// when the pointer leaves the whole trigger+menu group. The trigger
+// itself still renders as a normal HeaderNavLink so top-level color/
+// hover styling stays consistent whether or not it has children.
+// ---------------------------------------------
+
+function HeaderNavDropdown({
+    item,
+    settings,
+    renderLink,
+}: {
+    item: SiteHeaderNavItem;
+    settings?: HeaderSettings;
+    renderLink: (to: string, children: ReactNode, style: CSSProperties) => ReactNode;
+}) {
+    const [open, setOpen] = useState(false);
+
+    const menuBg = settings?.backgroundColor ?? "#18181b";
+    const linkColor = settings?.linkColor ?? "#d4d4d8";
+
+    return (
+        <div
+            style={{ position: "relative", paddingBottom: 12 }}
+            onMouseEnter={() => setOpen(true)}
+            onMouseLeave={() => setOpen(false)}
+        >
+            <span
+                onClick={() => setOpen((v) => !v)}
+                style={{ display: "inline-flex", alignItems: "center", gap: 4, cursor: "pointer" }}
+            >
+                <HeaderNavLink to={item.to} settings={settings} renderLink={renderLink}>
+                    {item.label}
+                </HeaderNavLink>
+                <span style={{ fontSize: 10, color: linkColor, transform: open ? "rotate(180deg)" : "none", transition: "transform 0.15s ease" }}>
+                    ▾
+                </span>
+            </span>
+
+            {open && item.children && item.children.length > 0 && (
+                <div
+                    style={{
+                        position: "absolute",
+                        top: "100%",
+                        left: 0,
+                        minWidth: 180,
+                        backgroundColor: menuBg,
+                        boxShadow: "0 8px 24px rgba(0,0,0,0.25)",
+                        borderRadius: 6,
+                        padding: "8px 0",
+                        display: "flex",
+                        flexDirection: "column",
+                        zIndex: 101,
+                    }}
+                >
+                    {item.children.map((child) => (
+                        <div key={child.id} style={{ padding: "6px 16px" }}>
+                            <HeaderNavLink to={child.to} settings={settings} renderLink={renderLink}>
+                                {child.label}
+                            </HeaderNavLink>
+                        </div>
+                    ))}
+                </div>
+            )}
+        </div>
+    );
+}
+
+// ---------------------------------------------
+// NAV ITEM (mobile)
+//
+// A mobile slide-out menu can't rely on hover, so an item with
+// children gets its own expand/collapse toggle instead of a
+// dropdown. Tapping the label still follows the link (or does
+// nothing useful for a "#" trigger); tapping the chevron only
+// expands/collapses the indented child list.
+// ---------------------------------------------
+
+function MobileNavItem({
+    item,
+    settings,
+    renderLink,
+    onNavigate,
+}: {
+    item: SiteHeaderNavItem;
+    settings?: HeaderSettings;
+    renderLink: (to: string, children: ReactNode, style: CSSProperties) => ReactNode;
+    onNavigate: () => void;
+}) {
+    const [expanded, setExpanded] = useState(false);
+    const hasChildren = Boolean(item.children && item.children.length > 0);
+
+    return (
+        <div>
+            <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
+                <HeaderNavLink to={item.to} settings={settings} renderLink={renderLink} onClick={onNavigate}>
+                    {item.label}
+                </HeaderNavLink>
+
+                {hasChildren && (
+                    <button
+                        type="button"
+                        onClick={() => setExpanded((v) => !v)}
+                        aria-label={expanded ? `Collapse ${item.label}` : `Expand ${item.label}`}
+                        style={{
+                            border: "none",
+                            background: "none",
+                            color: settings?.textColor ?? "#ffffff",
+                            fontSize: 12,
+                            cursor: "pointer",
+                            padding: 4,
+                            transform: expanded ? "rotate(180deg)" : "none",
+                            transition: "transform 0.15s ease",
+                        }}
+                    >
+                        ▾
+                    </button>
+                )}
+            </div>
+
+            {hasChildren && expanded && (
+                <div style={{ display: "flex", flexDirection: "column", gap: 12, marginTop: 12, marginLeft: 16 }}>
+                    {item.children!.map((child) => (
+                        <HeaderNavLink key={child.id} to={child.to} settings={settings} renderLink={renderLink} onClick={onNavigate}>
+                            {child.label}
+                        </HeaderNavLink>
+                    ))}
+                </div>
+            )}
+        </div>
+    );
+}
+
 function SiteHeaderView({
     settings,
     navItems,
@@ -144,6 +285,7 @@ function SiteHeaderView({
     const navStyle: CSSProperties = {
         display: "flex",
         flexWrap: "wrap",
+        alignItems: "flex-start",
         gap: 18,
         fontFamily: settings?.navFontFamily ?? "inherit",
         fontSize: settings?.navFontSize ?? 14,
@@ -157,7 +299,7 @@ function SiteHeaderView({
         />
     ) : (
         <span style={{ fontSize: 20, fontWeight: 700, color: settings?.textColor ?? "#ffffff" }}>
-            {settings?.logoText || "Blackhorse"}
+            {settings?.logoText || "WestCoastDWA"}
         </span>
     );
 
@@ -194,16 +336,25 @@ function SiteHeaderView({
                 </button>
             ) : (
                 <nav style={navStyle}>
-                    {navItems.map((item) => (
-                        <HeaderNavLink
-                            key={item.id}
-                            to={item.to}
-                            settings={settings}
-                            renderLink={renderLink}
-                        >
-                            {item.label}
-                        </HeaderNavLink>
-                    ))}
+                    {navItems.map((item) =>
+                        item.children && item.children.length > 0 ? (
+                            <HeaderNavDropdown
+                                key={item.id}
+                                item={item}
+                                settings={settings}
+                                renderLink={renderLink}
+                            />
+                        ) : (
+                            <HeaderNavLink
+                                key={item.id}
+                                to={item.to}
+                                settings={settings}
+                                renderLink={renderLink}
+                            >
+                                {item.label}
+                            </HeaderNavLink>
+                        )
+                    )}
                 </nav>
             )}
 
@@ -264,15 +415,13 @@ function SiteHeaderView({
                         </button>
 
                         {navItems.map((item) => (
-                            <HeaderNavLink
+                            <MobileNavItem
                                 key={item.id}
-                                to={item.to}
+                                item={item}
                                 settings={settings}
                                 renderLink={renderLink}
-                                onClick={() => setMenuOpen(false)}
-                            >
-                                {item.label}
-                            </HeaderNavLink>
+                                onNavigate={() => setMenuOpen(false)}
+                            />
                         ))}
                     </div>
                 </>

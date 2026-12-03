@@ -170,6 +170,47 @@ export interface BackgroundSettings {
     // Overlay (used on top of image)
     overlayColor?: string;
     overlayOpacity?: number;
+
+    // Floating particle layer, drawn above this background and
+    // below the widget's own content (image/text/anything sitting
+    // on top of it) — see ParticleSettings.
+    particles?: ParticleSettings;
+}
+
+// A lightweight animated-particle layer (snow, stars, floating
+// dots/bubbles, sparkles, confetti) that can sit on any of the
+// background types above, showing through behind whatever content
+// (image, text, widgets) is placed over it. Rendered with a single
+// <canvas> — see ParticleLayer.
+export type ParticleType = "snow" | "stars" | "bubbles" | "dots" | "confetti" | "sparkles";
+
+export interface ParticleSettings {
+    enabled?: boolean;
+    type?: ParticleType;
+
+    // How many particles are on screen at once.
+    count?: number;
+
+    // Particles are tinted between these two colors at random per
+    // particle (set both the same for a single flat color).
+    color?: string;
+    secondaryColor?: string;
+
+    minSize?: number;
+    maxSize?: number;
+
+    // Roughly pixels/second at speed 1 — scales the whole effect
+    // up or down without changing its character.
+    speed?: number;
+
+    minOpacity?: number;
+    maxOpacity?: number;
+
+    // "down"/"up" gives a steady drift (snow falling, bubbles
+    // rising); "random" wanders each particle independently
+    // (sparkles, ambient dust). Ignored by "confetti", which always
+    // falls with a bit of tumble.
+    direction?: "down" | "up" | "random";
 }
 
 
@@ -293,6 +334,11 @@ export interface WidgetStyles {
     };
 
     animation?: WidgetAnimation;
+
+    // Floating particle layer over this widget's own content (not
+    // tied to a BackgroundSettings background) — currently only
+    // wired up for the Image widget, but available generically.
+    particles?: ParticleSettings;
 
     // Text outline (stroke) — solid color or gradient. Only read by
     // widgets that render user-authored text directly from
@@ -870,11 +916,27 @@ export interface HeaderSettings {
     logoWidth?: number;
     logoAlignment?: "left" | "center";
 
+    // When true, the site header uses the manual `navLinks` menu
+    // below instead of the automatic "one nav item per published
+    // page" list. Off by default so existing sites keep behaving
+    // exactly as before.
+    useCustomNav?: boolean;
+
     // Navigation
+    // `children` turns a top-level link into a dropdown: its own
+    // `url` still works as a normal link (or can be left as "#" if
+    // it's just a dropdown trigger), and each child renders inside
+    // the dropdown menu below it. Only one level deep — dropdowns
+    // don't nest inside dropdowns.
     navLinks?: Array<{
         id: string;
         label: string;
         url: string;
+        children?: Array<{
+            id: string;
+            label: string;
+            url: string;
+        }>;
     }>;
 
     // Social
@@ -931,6 +993,46 @@ export interface FooterSettings {
 
 
 // =====================================================
+// ACCESSIBILITY WIDGET SETTINGS
+//
+// Admin-side config for the floating accessibility button on the
+// live site (read-aloud with word highlighting + dyslexia-friendly
+// reading tools). Like header/footer settings, the live site reads
+// these from the HOMEPAGE's content, so they apply site-wide.
+// Every field is optional: a page created through the backend with
+// no accessibilitySettings at all still gets the widget with the
+// defaults in src/accessibility/defaults.ts.
+// =====================================================
+
+export interface AccessibilitySettings {
+    // Master switch. Defaults to true.
+    enabled?: boolean;
+
+    // Which features visitors get. All default to true.
+    enableReadAloud?: boolean;
+    enableDyslexiaTools?: boolean;
+    enableClickToRead?: boolean;   // "click any paragraph to read from there"
+    allowHide?: boolean;           // visitors can minimise the button to a small tab
+
+    showOnMobile?: boolean;
+
+    // Floating button placement/look
+    position?: "bottom-right" | "bottom-left";
+    offsetX?: number;              // px from the side edge
+    offsetY?: number;              // px from the bottom edge
+    buttonSize?: number;           // px diameter
+    buttonColor?: string;
+    iconColor?: string;
+    accentColor?: string;          // panel toggles/sliders
+    label?: string;                // tooltip + screen-reader label
+
+    // Read-aloud defaults (visitors can change both in the panel)
+    defaultRate?: number;          // 0.5 – 2
+    highlightColor?: string;       // word highlight colour
+}
+
+
+// =====================================================
 // PAGE BUILDER DATA
 // =====================================================
 
@@ -939,6 +1041,7 @@ export interface PageBuilderData {
     pageSettings?: PageSettings;
     headerSettings?: HeaderSettings;
     footerSettings?: FooterSettings;
+    accessibilitySettings?: AccessibilitySettings;
 }
 
 

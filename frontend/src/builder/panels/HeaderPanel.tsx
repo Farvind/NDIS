@@ -26,6 +26,26 @@ interface HeaderPanelProps {
     onReorderNav?: (orderedIds: Array<PublicNavPage["id"]>) => void;
 }
 
+// Local id generator for new nav links/sub-links — doesn't need to
+// match the app-wide createId helper's format, just be unique
+// within this settings object.
+function newLinkId(): string {
+    return `navlink-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
+}
+
+type NavLink = NonNullable<HeaderSettings["navLinks"]>[number];
+
+const smallButtonStyle: React.CSSProperties = {
+    border: "1px solid #cbd5e1",
+    borderRadius: 4,
+    background: "#fff",
+    cursor: "pointer",
+    fontSize: 12,
+    lineHeight: 1,
+    fontFamily: "inherit",
+    padding: "5px 8px",
+};
+
 const fontOptions = [
     "Arial, sans-serif",
     "Helvetica, sans-serif",
@@ -74,6 +94,114 @@ function HeaderPanel({
 
         // Allow re-selecting the same file later
         e.target.value = "";
+    }
+
+    const navLinks: NavLink[] = settings.navLinks ?? [];
+
+    function updateNavLinks(next: NavLink[]) {
+        onUpdate({ navLinks: next });
+    }
+
+    function pageToLink(page: PublicNavPage): { label: string; url: string } {
+        return { label: page.title, url: `/p/${page.slug}` };
+    }
+
+    function addTopLevelLink(fromPage?: PublicNavPage) {
+        const base = fromPage ? pageToLink(fromPage) : { label: "New link", url: "#" };
+        updateNavLinks([
+            ...navLinks,
+            { id: newLinkId(), ...base },
+        ]);
+    }
+
+    function updateTopLevelLink(id: string, updates: Partial<NavLink>) {
+        updateNavLinks(
+            navLinks.map((link) => (link.id === id ? { ...link, ...updates } : link))
+        );
+    }
+
+    function removeTopLevelLink(id: string) {
+        updateNavLinks(navLinks.filter((link) => link.id !== id));
+    }
+
+    function moveTopLevelLink(id: string, direction: -1 | 1) {
+        const index = navLinks.findIndex((link) => link.id === id);
+        const targetIndex = index + direction;
+
+        if (index === -1 || targetIndex < 0 || targetIndex >= navLinks.length) {
+            return;
+        }
+
+        const reordered = [...navLinks];
+        [reordered[index], reordered[targetIndex]] = [reordered[targetIndex], reordered[index]];
+        updateNavLinks(reordered);
+    }
+
+    function addSubLink(parentId: string, fromPage?: PublicNavPage) {
+        const base = fromPage ? pageToLink(fromPage) : { label: "New sub-link", url: "#" };
+        updateNavLinks(
+            navLinks.map((link) =>
+                link.id === parentId
+                    ? {
+                          ...link,
+                          children: [
+                              ...(link.children ?? []),
+                              { id: newLinkId(), ...base },
+                          ],
+                      }
+                    : link
+            )
+        );
+    }
+
+    function updateSubLink(
+        parentId: string,
+        childId: string,
+        updates: Partial<NonNullable<NavLink["children"]>[number]>
+    ) {
+        updateNavLinks(
+            navLinks.map((link) =>
+                link.id === parentId
+                    ? {
+                          ...link,
+                          children: (link.children ?? []).map((child) =>
+                              child.id === childId ? { ...child, ...updates } : child
+                          ),
+                      }
+                    : link
+            )
+        );
+    }
+
+    function removeSubLink(parentId: string, childId: string) {
+        updateNavLinks(
+            navLinks.map((link) =>
+                link.id === parentId
+                    ? { ...link, children: (link.children ?? []).filter((child) => child.id !== childId) }
+                    : link
+            )
+        );
+    }
+
+    function moveSubLink(parentId: string, childId: string, direction: -1 | 1) {
+        updateNavLinks(
+            navLinks.map((link) => {
+                if (link.id !== parentId) {
+                    return link;
+                }
+
+                const children = [...(link.children ?? [])];
+                const index = children.findIndex((child) => child.id === childId);
+                const targetIndex = index + direction;
+
+                if (index === -1 || targetIndex < 0 || targetIndex >= children.length) {
+                    return link;
+                }
+
+                [children[index], children[targetIndex]] = [children[targetIndex], children[index]];
+                return { ...link, children };
+            })
+        );
     }
 
     function moveNavPage(pageId: PublicNavPage["id"], direction: -1 | 1) {
@@ -210,45 +338,203 @@ function HeaderPanel({
             )}
 
 
-            {/* ============ MENU ORDER ============ */}
+            {/* ============ MENU MODE ============ */}
 
-            {sectionTitle("Menu Order")}
+            {sectionTitle("Navigation Menu")}
 
-            <p style={{ color: "#94a3b8", fontSize: 12, marginTop: -10, marginBottom: 10 }}>
-                Home always shows first. Use the arrows to control the order the
-                rest of your pages appear in the nav menu.
-            </p>
+            <label style={{ display: "flex", alignItems: "center", gap: 8, fontSize: 13, color: "#475569", cursor: "pointer", marginBottom: 16 }}>
+                <input
+                    type="checkbox"
+                    checked={settings.useCustomNav ?? false}
+                    onChange={(e) => onUpdate({ useCustomNav: e.target.checked })}
+                />
+                Use a custom menu instead of the automatic page list
+            </label>
 
-            <div
-                style={{
-                    border: "1px solid #e2e8f0",
-                    borderRadius: 6,
-                    overflow: "hidden",
-                    marginBottom: 20,
-                }}
-            >
-                <div
-                    style={{
-                        display: "flex",
-                        alignItems: "center",
-                        gap: 8,
-                        padding: "9px 11px",
-                        fontSize: 13,
-                        color: "#94a3b8",
-                        backgroundColor: "#f8fafc",
-                        borderBottom: "1px solid #e2e8f0",
-                    }}
-                >
-                    <span style={{ flex: 1 }}>Home</span>
-                    <span style={{ fontSize: 11 }}>Always first</span>
-                </div>
+            {settings.useCustomNav ? (
+                <div style={{ marginBottom: 20 }}>
 
-                {navPages.length === 0 ? (
-                    <div style={{ padding: "10px 11px", fontSize: 13, color: "#94a3b8" }}>
-                        No other published pages yet.
+                    <p style={{ color: "#94a3b8", fontSize: 12, marginTop: -6, marginBottom: 10 }}>
+                        Build your own menu with any labels and URLs you like. Give an
+                        item sub-links to turn it into a dropdown.
+                    </p>
+
+                    <div style={{ display: "flex", flexDirection: "column", gap: 12, marginBottom: 12 }}>
+                        {navLinks.length === 0 && (
+                            <div style={{ padding: "10px 11px", fontSize: 13, color: "#94a3b8", border: "1px dashed #e2e8f0", borderRadius: 6 }}>
+                                No menu items yet — add one below.
+                            </div>
+                        )}
+
+                        {navLinks.map((link, index) => (
+                            <div
+                                key={link.id}
+                                style={{
+                                    border: "1px solid #e2e8f0",
+                                    borderRadius: 6,
+                                    padding: 10,
+                                }}
+                            >
+                                <div style={{ display: "flex", gap: 6, marginBottom: 6 }}>
+                                    <input
+                                        type="text"
+                                        value={link.label}
+                                        onChange={(e) => updateTopLevelLink(link.id, { label: e.target.value })}
+                                        placeholder="Label"
+                                        style={{ ...inputStyle, flex: 1 }}
+                                    />
+
+                                    <button type="button" style={smallButtonStyle} disabled={index === 0} onClick={() => moveTopLevelLink(link.id, -1)} aria-label={`Move ${link.label} up`}>↑</button>
+                                    <button type="button" style={smallButtonStyle} disabled={index === navLinks.length - 1} onClick={() => moveTopLevelLink(link.id, 1)} aria-label={`Move ${link.label} down`}>↓</button>
+                                    <button type="button" style={{ ...smallButtonStyle, color: "#dc2626" }} onClick={() => removeTopLevelLink(link.id)} aria-label={`Remove ${link.label}`}>✕</button>
+                                </div>
+
+                                <input
+                                    type="text"
+                                    value={link.url}
+                                    onChange={(e) => updateTopLevelLink(link.id, { url: e.target.value })}
+                                    placeholder="URL (e.g. /p/about or # if it's just a dropdown trigger)"
+                                    style={{ ...inputStyle, marginBottom: 8 }}
+                                />
+
+                                {(link.children ?? []).length > 0 && (
+                                    <div style={{ display: "flex", flexDirection: "column", gap: 6, marginLeft: 16, marginBottom: 8 }}>
+                                        {(link.children ?? []).map((child, childIndex) => (
+                                            <div key={child.id} style={{ display: "flex", gap: 6, alignItems: "center" }}>
+                                                <input
+                                                    type="text"
+                                                    value={child.label}
+                                                    onChange={(e) => updateSubLink(link.id, child.id, { label: e.target.value })}
+                                                    placeholder="Sub-link label"
+                                                    style={{ ...inputStyle, flex: 1 }}
+                                                />
+                                                <input
+                                                    type="text"
+                                                    value={child.url}
+                                                    onChange={(e) => updateSubLink(link.id, child.id, { url: e.target.value })}
+                                                    placeholder="URL"
+                                                    style={{ ...inputStyle, flex: 1 }}
+                                                />
+                                                <button type="button" style={smallButtonStyle} disabled={childIndex === 0} onClick={() => moveSubLink(link.id, child.id, -1)} aria-label={`Move ${child.label} up`}>↑</button>
+                                                <button type="button" style={smallButtonStyle} disabled={childIndex === (link.children?.length ?? 0) - 1} onClick={() => moveSubLink(link.id, child.id, 1)} aria-label={`Move ${child.label} down`}>↓</button>
+                                                <button type="button" style={{ ...smallButtonStyle, color: "#dc2626" }} onClick={() => removeSubLink(link.id, child.id)} aria-label={`Remove ${child.label}`}>✕</button>
+                                            </div>
+                                        ))}
+                                    </div>
+                                )}
+
+                                <div style={{ display: "flex", gap: 6 }}>
+                                    <select
+                                        defaultValue=""
+                                        onChange={(e) => {
+                                            const page = navPages.find((p) => String(p.id) === e.target.value);
+                                            if (page) {
+                                                addSubLink(link.id, page);
+                                            }
+                                            e.target.value = "";
+                                        }}
+                                        style={{ ...selectStyle, flex: 1 }}
+                                    >
+                                        <option value="" disabled>
+                                            {navPages.length === 0 ? "No pages available" : "Add an existing page…"}
+                                        </option>
+                                        {navPages.map((page) => (
+                                            <option key={page.id} value={String(page.id)}>
+                                                {page.title}
+                                            </option>
+                                        ))}
+                                    </select>
+
+                                    <button
+                                        type="button"
+                                        onClick={() => addSubLink(link.id)}
+                                        style={smallButtonStyle}
+                                    >
+                                        + Custom link
+                                    </button>
+                                </div>
+                            </div>
+                        ))}
                     </div>
-                ) : (
-                    navPages.map((page, index) => (
+
+                    <div style={{ display: "flex", gap: 6 }}>
+                        <select
+                            defaultValue=""
+                            onChange={(e) => {
+                                const page = navPages.find((p) => String(p.id) === e.target.value);
+                                if (page) {
+                                    addTopLevelLink(page);
+                                }
+                                e.target.value = "";
+                            }}
+                            style={{ ...selectStyle, flex: 1 }}
+                        >
+                            <option value="" disabled>
+                                {navPages.length === 0 ? "No pages available" : "Add an existing page…"}
+                            </option>
+                            {navPages.map((page) => (
+                                <option key={page.id} value={String(page.id)}>
+                                    {page.title}
+                                </option>
+                            ))}
+                        </select>
+
+                        <button
+                            type="button"
+                            onClick={() => addTopLevelLink()}
+                            style={{
+                                padding: "9px 11px",
+                                border: "1px dashed #94a3b8",
+                                borderRadius: 6,
+                                backgroundColor: "#f8fafc",
+                                cursor: "pointer",
+                                fontSize: 13,
+                                fontFamily: "inherit",
+                                whiteSpace: "nowrap",
+                            }}
+                        >
+                            + Custom link
+                        </button>
+                    </div>
+
+                </div>
+            ) : (
+                <>
+                    <p style={{ color: "#94a3b8", fontSize: 12, marginTop: -10, marginBottom: 10 }}>
+                        Home always shows first. Use the arrows to control the order the
+                        rest of your pages appear in the nav menu.
+                    </p>
+
+                    <div
+                        style={{
+                            border: "1px solid #e2e8f0",
+                            borderRadius: 6,
+                            overflow: "hidden",
+                            marginBottom: 20,
+                        }}
+                    >
+                        <div
+                            style={{
+                                display: "flex",
+                                alignItems: "center",
+                                gap: 8,
+                                padding: "9px 11px",
+                                fontSize: 13,
+                                color: "#94a3b8",
+                                backgroundColor: "#f8fafc",
+                                borderBottom: "1px solid #e2e8f0",
+                            }}
+                        >
+                            <span style={{ flex: 1 }}>Home</span>
+                            <span style={{ fontSize: 11 }}>Always first</span>
+                        </div>
+
+                        {navPages.length === 0 ? (
+                            <div style={{ padding: "10px 11px", fontSize: 13, color: "#94a3b8" }}>
+                                No other published pages yet.
+                            </div>
+                        ) : (
+                            navPages.map((page, index) => (
                         <div
                             key={page.id}
                             style={{
@@ -323,9 +609,11 @@ function HeaderPanel({
                                 ↓
                             </button>
                         </div>
-                    ))
-                )}
-            </div>
+                            ))
+                        )}
+                    </div>
+                </>
+            )}
 
 
             {/* ============ TYPOGRAPHY ============ */}

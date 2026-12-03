@@ -6,6 +6,7 @@ use App\Http\Controllers\Controller;
 use App\Models\Page;
 use Illuminate\Http\Request;
 use Illuminate\Support\Str;
+use Illuminate\Validation\Rule;
 
 class PageController extends Controller
 {
@@ -30,6 +31,7 @@ class PageController extends Controller
             'status' => 'nullable|in:draft,published',
             'content' => 'nullable|array',
             'nav_order' => 'nullable|integer|min:0',
+            'parent_id' => 'nullable|integer|exists:pages,id',
         ]);
 
         $slug = $validated['slug'] ?? Str::slug($validated['title']);
@@ -39,6 +41,7 @@ class PageController extends Controller
             'slug' => $slug,
             'status' => $validated['status'] ?? 'draft',
             'nav_order' => $validated['nav_order'] ?? null,
+            'parent_id' => $validated['parent_id'] ?? null,
             'content' => $validated['content'] ?? [
                 'sections' => [],
             ],
@@ -67,6 +70,13 @@ class PageController extends Controller
             'is_home' => 'sometimes|boolean',
             'content' => 'sometimes|array',
             'nav_order' => 'sometimes|nullable|integer|min:0',
+            'parent_id' => [
+                'sometimes',
+                'nullable',
+                'integer',
+                'exists:pages,id',
+                Rule::notIn(array_merge([$page->id], $page->descendantIds())),
+            ],
         ]);
 
         if (! empty($validated['is_home'])) {

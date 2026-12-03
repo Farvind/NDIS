@@ -17,6 +17,7 @@ import {
     alignBar,
     animationSection,
     textEffectsSection,
+    particlesSection,
 } from "./panelHelpers";
 
 interface OverlayTextPanelProps {
@@ -70,6 +71,10 @@ export function OverlayTextPanel({
 
     function updateBackground(patch: Partial<BackgroundSettings>) {
         update({ background: { ...overlay.background, ...patch } });
+    }
+
+    function updateParticles(key: string, value: unknown) {
+        updateBackground({ particles: { ...overlay.background?.particles, [key]: value } });
     }
 
     function updateTitleOutline(key: string, value: unknown) {
@@ -181,6 +186,8 @@ export function OverlayTextPanel({
                     )}
                 </>
             )}
+
+            {particlesSection(overlay.background?.particles, updateParticles)}
 
             {sectionTitle("Overlay")}
 

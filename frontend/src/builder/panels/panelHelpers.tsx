@@ -608,6 +608,160 @@ export function colorRow(
 
 
 // =====================================================
+// PARTICLE LAYER SECTION
+//
+// Shared by any panel with a BackgroundSettings — the
+// particle layer rides on top of whatever background
+// type (solid/gradient/image) is already chosen, and
+// shows through behind that widget's own content.
+// =====================================================
+
+interface ParticleValues {
+    enabled?: boolean;
+    type?: "snow" | "stars" | "bubbles" | "dots" | "confetti" | "sparkles";
+    count?: number;
+    color?: string;
+    secondaryColor?: string;
+    minSize?: number;
+    maxSize?: number;
+    speed?: number;
+    minOpacity?: number;
+    maxOpacity?: number;
+    direction?: "down" | "up" | "random";
+}
+
+const particleTypeOptions: Array<{ value: NonNullable<ParticleValues["type"]>; label: string }> = [
+    { value: "snow", label: "Snow" },
+    { value: "stars", label: "Stars (twinkle)" },
+    { value: "bubbles", label: "Bubbles" },
+    { value: "dots", label: "Floating dots" },
+    { value: "sparkles", label: "Sparkles" },
+    { value: "confetti", label: "Confetti" },
+];
+
+// Types where "direction" doesn't apply — confetti always falls
+// with a tumble, stars/sparkles always drift in place.
+const directionlessTypes = new Set<ParticleValues["type"]>(["confetti", "stars", "sparkles"]);
+
+export function particlesSection(
+    particles: ParticleValues | undefined,
+    updateParticles: (key: string, value: unknown) => void
+): ReactNode {
+
+    const enabled = particles?.enabled ?? false;
+    const type = particles?.type ?? "snow";
+
+    return (
+        <>
+            {sectionTitle("Particle Effect")}
+
+            <label style={{ display: "flex", alignItems: "center", gap: 8, fontSize: 13, color: "#475569", cursor: "pointer", marginBottom: 16 }}>
+                <input
+                    type="checkbox"
+                    checked={enabled}
+                    onChange={(e) => updateParticles("enabled", e.target.checked)}
+                />
+                Show floating particles over this background
+            </label>
+
+            {enabled && (
+                <>
+                    {fieldRow("Style",
+                        <select
+                            value={type}
+                            onChange={(e) => updateParticles("type", e.target.value)}
+                            style={selectStyle}
+                        >
+                            {particleTypeOptions.map((opt) => (
+                                <option key={opt.value} value={opt.value}>{opt.label}</option>
+                            ))}
+                        </select>
+                    )}
+
+                    {fieldRow("Amount",
+                        <input
+                            type="range" min={5} max={200} step={5}
+                            value={particles?.count ?? 60}
+                            onChange={(e) => updateParticles("count", Number(e.target.value))}
+                            style={{ width: "100%" }}
+                        />
+                    )}
+
+                    {colorRow("Color", particles?.color ?? "#ffffff", (v) => updateParticles("color", v))}
+                    {colorRow("Second color (mixed in randomly)", particles?.secondaryColor ?? particles?.color ?? "#ffffff", (v) => updateParticles("secondaryColor", v))}
+
+                    {fieldRow("Min Size (px)",
+                        <input
+                            type="number" min={1}
+                            value={particles?.minSize ?? 2}
+                            onChange={(e) => updateParticles("minSize", Number(e.target.value))}
+                            style={inputStyle}
+                        />,
+                        10
+                    )}
+
+                    {fieldRow("Max Size (px)",
+                        <input
+                            type="number" min={1}
+                            value={particles?.maxSize ?? 6}
+                            onChange={(e) => updateParticles("maxSize", Number(e.target.value))}
+                            style={inputStyle}
+                        />
+                    )}
+
+                    {fieldRow("Speed",
+                        <input
+                            type="range" min={0.1} max={3} step={0.1}
+                            value={particles?.speed ?? 1}
+                            onChange={(e) => updateParticles("speed", Number(e.target.value))}
+                            style={{ width: "100%" }}
+                        />
+                    )}
+
+                    {fieldRow("Min Opacity",
+                        <input
+                            type="range" min={0} max={1} step={0.05}
+                            value={particles?.minOpacity ?? 0.3}
+                            onChange={(e) => updateParticles("minOpacity", Number(e.target.value))}
+                            style={{ width: "100%" }}
+                        />,
+                        10
+                    )}
+
+                    {fieldRow("Max Opacity",
+                        <input
+                            type="range" min={0} max={1} step={0.05}
+                            value={particles?.maxOpacity ?? 0.9}
+                            onChange={(e) => updateParticles("maxOpacity", Number(e.target.value))}
+                            style={{ width: "100%" }}
+                        />
+                    )}
+
+                    {!directionlessTypes.has(type) && fieldRow("Direction",
+                        <select
+                            value={particles?.direction ?? "down"}
+                            onChange={(e) => updateParticles("direction", e.target.value)}
+                            style={selectStyle}
+                        >
+                            <option value="down">Falling down</option>
+                            <option value="up">Rising up</option>
+                            <option value="random">Drifting randomly</option>
+                        </select>
+                    )}
+
+                    <p style={{ fontSize: 12, color: "#94a3b8", marginTop: -6 }}>
+                        Particles animate continuously and sit above this
+                        background but behind any image, text, or other
+                        content placed on top of it.
+                    </p>
+                </>
+            )}
+        </>
+    );
+}
+
+
+// =====================================================
 // GOOGLE FONTS
 //
 // A curated list of popular Google Fonts (kept as plain

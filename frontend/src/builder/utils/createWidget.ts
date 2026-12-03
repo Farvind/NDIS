@@ -508,7 +508,7 @@ export function createWidget(
 
                         address: defaultAddress,
                         phone: "+61486049248",
-                        email: "admin@blackhorseproperties.com.au",
+                        email: "admin@westcoastdwa.com.au",
                         detailsLabelColor: "#64748b",
                         detailsTextColor: "#0f172a",
 

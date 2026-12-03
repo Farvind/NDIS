@@ -23,7 +23,7 @@ export function createDefaultBuilder(): PageBuilderData {
                                         type: "heading",
 
                                         content: {
-                                            text: "Welcome to Blackhorse2",
+                                            text: "Welcome to WestCoastDWA",
                                         },
 
                                         styles: {

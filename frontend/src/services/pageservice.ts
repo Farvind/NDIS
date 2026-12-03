@@ -17,6 +17,7 @@ export async function createPage(data: {
     title: string;
     slug?: string;
     status?: "draft" | "published";
+    parent_id?: number | null;
     content?: {
         sections: any[];
     };

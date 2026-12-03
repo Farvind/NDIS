@@ -12,6 +12,7 @@ import type {
 import { getColumnWidth, isColumnHidden } from "../utils/responsive";
 
 import WidgetRenderer from "../widgets/WidgetRenderer";
+import ParticleLayer from "../panels/ParticleLayer";
 
 // Shared solid/gradient/image → CSSProperties conversion, used for both
 // a column's own background and (now) the whole page's background, so
@@ -576,6 +577,8 @@ function BuilderCanvas({
                     }}
                 />
             )}
+
+            <ParticleLayer settings={pageBackground?.particles} />
 
             <div style={{ position: "relative", zIndex: 1 }}>
 

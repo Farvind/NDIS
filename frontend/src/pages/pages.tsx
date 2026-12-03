@@ -3,6 +3,47 @@ import { getPages, deletePage, setHomePage } from "../services/pageservice";
 import type { Page } from "../types/page";
 import { useNavigate } from "react-router-dom";
 
+function orderPagesHierarchically(
+    pages: Page[]
+): Array<{ page: Page; depth: number }> {
+
+    const byParent = new Map<number | null, Page[]>();
+
+    for (const page of pages) {
+        const key = page.parent_id ?? null;
+        const siblings = byParent.get(key) ?? [];
+        siblings.push(page);
+        byParent.set(key, siblings);
+    }
+
+    const result: Array<{ page: Page; depth: number }> = [];
+    const visited = new Set<number>();
+
+    function walk(parentId: number | null, depth: number) {
+        for (const page of byParent.get(parentId) ?? []) {
+            if (visited.has(page.id)) {
+                continue;
+            }
+            visited.add(page.id);
+            result.push({ page, depth });
+            walk(page.id, depth + 1);
+        }
+    }
+
+    walk(null, 0);
+
+    // Anything whose parent_id pointed at a page that no longer
+    // exists never got visited above — show it top-level rather
+    // than silently dropping it.
+    for (const page of pages) {
+        if (!visited.has(page.id)) {
+            result.push({ page, depth: 0 });
+        }
+    }
+
+    return result;
+}
+
 function Pages() {
     const [pages, setPages] = useState<Page[]>([]);
     const [loading, setLoading] = useState(true);
@@ -69,9 +110,15 @@ function Pages() {
                 <p>No pages found.</p>
             ) : (
                 <div>
-                    {pages.map((page) => (
-                        <div key={page.id}>
-                            <h3>{page.title}</h3>
+                    {orderPagesHierarchically(pages).map(({ page, depth }) => (
+                        <div key={page.id} style={{ marginLeft: depth * 28 }}>
+                            {depth > 0 && (
+                                <span style={{ color: "#94a3b8", marginRight: 6 }}>
+                                    ↳
+                                </span>
+                            )}
+
+                            <h3 style={{ display: "inline" }}>{page.title}</h3>
 
                             <p>
                                 /{page.slug}

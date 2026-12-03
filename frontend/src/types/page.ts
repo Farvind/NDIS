@@ -1,10 +1,11 @@
-import type { HeaderSettings, FooterSettings, PageSettings } from "../builder/types/builder";
+import type { HeaderSettings, FooterSettings, PageSettings, AccessibilitySettings } from "../builder/types/builder";
 
 export interface PageContent {
     sections: any[];
     headerSettings?: HeaderSettings;
     footerSettings?: FooterSettings;
     pageSettings?: PageSettings;
+    accessibilitySettings?: AccessibilitySettings;
 }
 
 export interface Page {
@@ -13,6 +14,10 @@ export interface Page {
     slug: string;
     status: "draft" | "published";
     is_home?: boolean;
+    // The page this one is nested under, for real subpage hierarchy
+    // (distinct from the header's manual custom-menu nesting). null
+    // or undefined means it's a top-level page.
+    parent_id?: number | null;
     // Where this page falls in the header nav menu, lowest first.
     // The homepage is always pinned to the front of the menu
     // regardless of its own nav_order, so this only matters for
@@ -31,4 +36,5 @@ export interface PublicNavPage {
     slug: string;
     is_home: boolean;
     nav_order?: number;
+    parent_id?: number | null;
 }

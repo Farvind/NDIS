@@ -10,6 +10,7 @@ import {
     sectionTitle,
     animationSection,
     colorRow,
+    particlesSection,
 } from "./panelHelpers";
 
 
@@ -188,6 +189,10 @@ function OverlayCanvasPanel({
         updateSettings({ background: { ...background, ...patch } });
     };
 
+    const updateParticles = (key: string, value: unknown) => {
+        updateBackground({ particles: { ...background.particles, [key]: value } });
+    };
+
     const removeChild = (childId: string) => {
         updateSettings({
             widgets: settings.widgets.filter((child) => child.id !== childId),
@@ -311,6 +316,7 @@ function OverlayCanvasPanel({
                 />
             )}
 
+            {particlesSection(background.particles, updateParticles)}
 
             {sectionTitle("Widgets on this background")}
 
